@@ -226,7 +226,10 @@ function initMap(){
   if(map){setTimeout(()=>map.invalidateSize(),50);return}
   if(!window.L){$('#map').innerHTML='<p style="padding:90px 20px">La carte a besoin d\'internet pour se charger la première fois.</p>';return}
   map=L.map('map',{zoomControl:false,attributionControl:true,tap:true}).setView([P.home.lat,P.home.lon],14);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+  const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const plan=L.tileLayer(ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Tiles © Esri, HERE, Garmin, © OpenStreetMap'}).addTo(map);
+  const sat=L.layerGroup([L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri'}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19})]);
+  L.control.layers({'Plan':plan,'Satellite':sat},null,{position:'bottomleft'}).addTo(map);
   resLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);layers.places=L.layerGroup().addTo(map);
   drawPlaces();fitPinned();
   map.on('contextmenu',e=>pickPoint(e.latlng));
@@ -394,7 +397,7 @@ function osmToPt(el,cat){
 }
 function catFor(c){if(!c)return 'Autre';const id=c.id;if(/^sm|conv|bakery|lcbo|dollar/.test(id))return 'Courses';if(/workout|gym|park|run|pool|rink/.test(id))return 'Sport';if(/cafe|tims|resto|fast|bar/.test(id))return 'Resto / café';if(/bus|go|fuel/.test(id))return 'Transport';if(/pharma|clinic|hosp/.test(id))return 'Santé';if(/gov|bank|atm|post/.test(id))return 'Démarches';if(/cinema|museum|mall/.test(id))return 'Sortie';return 'Autre'}
 let POIS=null,searchSeq=0;
-async function loadPois(){if(POIS)return POIS;try{POIS=await fetchJSON('pois.json?v=20261213c',{},30000)}catch(e){POIS=[]}return POIS}
+async function loadPois(){if(POIS)return POIS;try{POIS=await fetchJSON('pois.json?v=20261213d',{},30000)}catch(e){POIS=[]}return POIS}
 const LOCAL_BOX={s:43.43,n:43.65,w:-79.86,e:-79.55};
 const inBox=c=>c.lat>LOCAL_BOX.s&&c.lat<LOCAL_BOX.n&&c.lon>LOCAL_BOX.w&&c.lon<LOCAL_BOX.e;
 const localKey=id=>id.startsWith('sm')?'sm':id==='tims'?'cafe':id;
