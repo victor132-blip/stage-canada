@@ -201,12 +201,12 @@ async function loadWeather(){
   function drawW(w,old){
     const c=w.current,d=w.daily;
     box.innerHTML=`<h3>Météo à Mississauga</h3><div class="wxnow"><span class="big">${Math.round(c.temperature_2m)}°</span><div><b>${esc(WMO[c.weather_code]||'')}</b><div class="muted">Ressenti ${Math.round(c.apparent_temperature)}° · vent ${Math.round(c.wind_speed_10m)} km/h</div></div></div>
-    <div class="wx">${d.time.map((t,i)=>`<div><span class="muted">${esc(dayFmt(t,{weekday:'short'}))}</span><b>${Math.round(d.temperature_2m_max[i])}°</b><span class="muted">${Math.round(d.temperature_2m_min[i])}°</span>${d.snowfall_sum[i]>0.2?`<div>❄ ${d.snowfall_sum[i].toFixed(0)} cm</div>`:''}</div>`).join('')}</div>${old?'<p class="note">Dernière météo enregistrée.</p>':''}`;
+    <div class="wx">${d.time.map((t,i)=>`<div><span class="muted">${esc(dayFmt(t,{weekday:'short'}))}</span><b>${Math.round(d.temperature_2m_max[i])}°</b><span class="muted">${Math.round(d.temperature_2m_min[i])}°</span>${d.snowfall_sum[i]>=0.5?`<div>❄ ${Math.round(d.snowfall_sum[i])} cm</div>`:''}</div>`).join('')}</div>${old?'<p class="note">Dernière météo enregistrée.</p>':''}`;
   }
 }
 let FX=load('sc.fx',{rate:0.66,date:''});
 async function loadFx(){
-  try{const r=await fetchJSON('https://api.frankfurter.app/latest?from=CAD&to=EUR');FX={rate:r.rates.EUR,date:r.date};localStorage.setItem('sc.fx',JSON.stringify(FX))}catch(e){}
+  try{const r=await fetchJSON('https://api.frankfurter.dev/v1/latest?base=CAD&symbols=EUR');FX={rate:r.rates.EUR,date:r.date};localStorage.setItem('sc.fx',JSON.stringify(FX))}catch(e){}
   const box=$('#c-fx');
   box.innerHTML=`<h3>Convertisseur</h3><div class="fx"><input id="fx-c" type="number" inputmode="decimal" value="100" aria-label="Dollars canadiens"><span>CAD =</span><input id="fx-e" type="number" inputmode="decimal" aria-label="Euros"></div><p class="note">1 CAD = ${FX.rate.toFixed(4).replace('.',',')} €${FX.date?' (taux du '+esc(FX.date)+')':' (taux approximatif)'}. Ton salaire de 24 CAD/h ≈ ${(24*FX.rate).toFixed(2).replace('.',',')} €/h. Les prix affichés au Canada sont hors taxes : ajoute 13 % en Ontario.</p>`;
   const c=$('#fx-c'),e=$('#fx-e');const up=()=>e.value=(c.value*FX.rate).toFixed(2);up();
@@ -238,7 +238,7 @@ function initMap(){
   $('#chips').onclick=e=>{const b=e.target.closest('[data-p]');if(b)runPreset(PRESETS.find(p=>p.id===b.dataset.p))};
   $('#grab').onclick=()=>sheetSize((sheetLvl+1)%3);
   $$('.sheet-tabs button').forEach(b=>b.onclick=()=>sheetTab(b.dataset.st));
-  sheetSize(0);renderPlacesList();renderRoute();
+  sheetSize(0);renderPlacesList();renderRoute();loadPois();
   setTimeout(()=>map.invalidateSize(),100);
 }
 function fit(pts,maxZoom=16){const wide=innerWidth>=900;const sh=parseInt(getComputedStyle($('#v-carte')).getPropertyValue('--sheeth'))||170;map.fitBounds(pts,{paddingTopLeft:[40,wide?90:130],paddingBottomRight:wide?[450,40]:[40,sh+30],maxZoom})}
@@ -393,41 +393,55 @@ function osmToPt(el,cat){
   return {name,addr,lat,lon,hours:t.opening_hours||'',tier:/shop/.test(Object.keys(t).join())||cat?.tier?tierOf(name+' '+(t.brand||'')):'',cat:catFor(cat)};
 }
 function catFor(c){if(!c)return 'Autre';const id=c.id;if(/^sm|conv|bakery|lcbo|dollar/.test(id))return 'Courses';if(/workout|gym|park|run|pool|rink/.test(id))return 'Sport';if(/cafe|tims|resto|fast|bar/.test(id))return 'Resto / café';if(/bus|go|fuel/.test(id))return 'Transport';if(/pharma|clinic|hosp/.test(id))return 'Santé';if(/gov|bank|atm|post/.test(id))return 'Démarches';if(/cinema|museum|mall/.test(id))return 'Sortie';return 'Autre'}
+let POIS=null,searchSeq=0;
+async function loadPois(){if(POIS)return POIS;try{POIS=await fetchJSON('pois.json',{},30000)}catch(e){POIS=[]}return POIS}
+const LOCAL_BOX={s:43.43,n:43.65,w:-79.86,e:-79.55};
+const inBox=c=>c.lat>LOCAL_BOX.s&&c.lat<LOCAL_BOX.n&&c.lon>LOCAL_BOX.w&&c.lon<LOCAL_BOX.e;
+const localKey=id=>id.startsWith('sm')?'sm':id==='tims'?'cafe':id;
+function localPts(p,c,R){
+  const key=localKey(p.id);
+  return POIS.filter(x=>x[3]===key&&(p.id!=='tims'||/tim hortons/i.test(x[0]))).map(x=>({name:x[0],lat:x[1],lon:x[2],addr:x[4],tier:key==='sm'||key==='dollar'?tierOf(x[0]):'',cat:catFor(p)})).filter(x=>haversine(c,x)<=R);
+}
 async function runPreset(p){
-  if(!p)return;q.value=p.l;$('#qclear').hidden=false;sugg.hidden=true;
-  const c=refPoint(),R=p.id==='workout'||p.id==='go'||p.id==='hosp'||p.id==='gov'?Math.max(radius,6000):radius;
+  if(!p)return;const seq=++searchSeq;q.value=p.l;$('#qclear').hidden=false;sugg.hidden=true;
+  const c=refPoint();let R=radius;
   showResults(null,p.l);
-  const sel=p.f.map(f=>`nwr[${f}](around:${R},${c.lat},${c.lon});`).join('');
-  try{
-    const r=await overpass(`[out:json][timeout:25];(${sel});out center tags 200;`);
-    let pts=r.elements.map(el=>osmToPt(el,p)).filter(x=>x.lat);
-    // dedupe by name+approx position
-    const seen=new Set();pts=pts.filter(x=>{const k=norm(x.name)+Math.round(x.lat*2000)+Math.round(x.lon*2000);if(seen.has(k))return false;seen.add(k);return true});
-    if(p.tier){pts=pts.filter(x=>p.tier.includes(x.tier));if(p.id.startsWith('sm'))pts.sort((a,b)=>p.tier.indexOf(a.tier)-p.tier.indexOf(b.tier))}
-    if(p.id==='workout'&&!pts.length){toast('Aucune barre de street workout trouvée : je cherche les parcs');return runPreset(PRESETS.find(x=>x.id==='park'))}
-    showResults(pts,p.l,true);
-  }catch(e){const en={sm_cheap:'supermarket',sm_exp:'supermarket',sm:'supermarket',gym:'gym',cafe:'cafe',pharma:'pharmacy',bank:'bank',atm:'atm',park:'park',resto:'restaurant',fast:'fast food',bakery:'bakery'}[p.id]||translateQ(p.l);
-    let pts=await photon(en,40).catch(()=>[]);if(p.tier)pts=pts.filter(x=>p.tier.includes(tierOf(x.name)));
-    showResults(pts,p.l,true,pts.length?'Recherche détaillée indisponible pour le moment : résultats partiels.':'Le service de recherche ne répond pas. Réessaie dans un instant.')}
+  await loadPois();if(seq!==searchSeq)return;
+  const hasLocal=inBox(c)&&POIS.some(x=>x[3]===localKey(p.id));
+  let pts=[],note='';
+  if(hasLocal){
+    pts=localPts(p,c,R);
+    if(p.tier)pts=pts.filter(x=>p.tier.includes(x.tier));
+    if(pts.length<3&&R<10000){R=10000;pts=localPts(p,c,R);if(p.tier)pts=pts.filter(x=>p.tier.includes(x.tier));if(pts.length)note='Peu de résultats dans ton rayon : recherche élargie à 10 km.'}
+  }else{
+    const sel=p.f.map(f=>`nwr[${f}](around:${R},${c.lat},${c.lon});`).join('');
+    try{const r=await overpass(`[out:json][timeout:25];(${sel});out center tags 200;`);pts=r.elements.map(el=>osmToPt(el,p)).filter(x=>x.lat);if(p.tier)pts=pts.filter(x=>p.tier.includes(x.tier))}
+    catch(e){if(seq!==searchSeq)return;showResults([],p.l,true,'Le service de recherche ne répond pas. Réessaie dans un instant.');return}
+  }
+  if(seq!==searchSeq)return;
+  const seen=new Set();pts=pts.filter(x=>{const k=norm(x.name)+Math.round(x.lat*2000)+Math.round(x.lon*2000);if(seen.has(k))return false;seen.add(k);return true});
+  if(p.id==='workout'&&!pts.length){toast('Pas de barres de street workout répertoriées près d\'ici : je te montre les parcs');return runPreset(PRESETS.find(x=>x.id==='park'))}
+  showResults(pts,p.l,true,note,true);
 }
 async function freeSearch(t){
-  t=t.trim();if(!t)return;sugg.hidden=true;q.blur();showResults(null,'« '+t+' »');
-  const c=refPoint();
+  t=t.trim();if(!t)return;const seq=++searchSeq;sugg.hidden=true;q.blur();showResults(null,'« '+t+' »');
+  const c=refPoint();await loadPois();const nt=norm(t);
+  const loc=POIS.filter(x=>norm(x[0]).includes(nt)).map(x=>({name:x[0],lat:x[1],lon:x[2],addr:x[4],tier:x[3]==='sm'?tierOf(x[0]):''})).filter(x=>haversine(c,x)<20000);
   const [ph,ov]=await Promise.all([photon(t,15).catch(()=>[]),
-    overpass(`[out:json][timeout:20];nwr["name"~"${t.replace(/["\\]/g,'')}",i](around:${Math.max(radius,5000)},${c.lat},${c.lon});out center tags 60;`).then(r=>r.elements.map(el=>osmToPt(el)).filter(x=>x.lat)).catch(()=>[])]);
-  const all=[...ov,...ph];const seen=new Set();
+    (loc.length>=5?Promise.resolve([]):overpass(`[out:json][timeout:20];nwr["name"~"${t.replace(/["\\]/g,'')}",i](around:${Math.max(radius,5000)},${c.lat},${c.lon});out center tags 60;`).then(r=>r.elements.map(el=>osmToPt(el)).filter(x=>x.lat))).catch(()=>[])]);
+  if(seq!==searchSeq)return;const all=[...loc,...ov,...ph];const seen=new Set();
   showResults(all.filter(x=>{const k=norm(x.name)+Math.round(x.lat*1000)+Math.round(x.lon*1000);if(seen.has(k))return false;seen.add(k);return true}),'« '+t+' »',true);
 }
-function showResults(pts,title,sort,err){
+function showResults(pts,title,sort,err,info){
   sheetTab('resultats');if(innerWidth<900)sheetSize(1);
   const box=$('#st-resultats');resLayer.clearLayers();
   const ctrl=`<div class="filters"><select id="rf-ref" aria-label="Autour de"><option value="home">Autour du logement</option><option value="office">Autour du bureau</option><option value="center">Autour du centre de la carte</option><option value="me">Autour de ma position</option></select><select id="rf-rad" aria-label="Rayon">${[1000,2000,3000,5000,10000].map(r=>`<option value="${r}" ${r===radius?'selected':''}>${r/1000} km</option>`).join('')}</select></div>`;
-  if(pts===null){box.innerHTML=`<h3>${esc(title)}</h3>${ctrl}<p><span class="spin"></span>Recherche… (jusqu'à 20 secondes)</p>`;bindRf(title);return}
+  if(pts===null){box.innerHTML=`<h3>${esc(title)}</h3>${ctrl}<p><span class="spin"></span>Recherche…</p>`;bindRf(title);return}
   const c=refPoint();
   pts.forEach(p=>p.dist=haversine(c,p));if(sort)pts.sort((a,b)=>(a._o??0)-(b._o??0)||a.dist-b.dist);
   if(title.startsWith('Supermarché'))pts.sort((a,b)=>a.dist-b.dist);
   lastResults=pts.slice(0,80);
-  box.innerHTML=`<h3>${esc(title)} <small class="muted">${lastResults.length} résultat${lastResults.length>1?'s':''}</small></h3>${ctrl}${err?`<p class="err">${esc(err)}</p>`:''}${!lastResults.length&&!err?'<p class="muted">Rien trouvé dans ce rayon. Agrandis le rayon ou déplace la carte puis choisis « centre de la carte ».</p>':''}
+  box.innerHTML=`<h3>${esc(title)} <small class="muted">${lastResults.length} résultat${lastResults.length>1?'s':''}</small></h3>${ctrl}${err?`<p class="${info?'note':'err'}">${esc(err)}</p>`:''}${!lastResults.length&&!err?'<p class="muted">Rien trouvé dans ce rayon. Agrandis le rayon ou déplace la carte puis choisis « centre de la carte ».</p>':''}
   ${lastResults.map((p,i)=>`<div class="place" data-i="${i}"><div class="dot" style="background:${p.tier==='cheap'?'#188038':p.tier==='exp'?'#d93025':p.tier==='mid'?'#e8a300':'#1a73e8'}">${i+1}</div><div><b>${esc(p.name)}</b><small>${p.tier?`<span class="tag ${p.tier}">${TIERLBL[p.tier]}</span>`:''}${fmtKm(p.dist)} · ${esc(p.addr||'')}</small>${p.hours?`<small>${esc(p.hours)}</small>`:''}</div><div class="act"><button class="ico" data-sv="${i}" title="Enregistrer" aria-label="Enregistrer">☆</button><button class="ico" data-rt="${i}" title="Itinéraire" aria-label="Itinéraire">➜</button></div></div>`).join('')}`;
   bindRf(title);
   const b=[];
