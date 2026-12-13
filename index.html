@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Stage Canada</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stage Canada">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="lock" class="lock">
+  <div class="lockbox">
+    <div class="lockmark"><img src="icons/icon-192.png" alt=""></div>
+    <h1>Stage Canada</h1>
+    <p>Hiver 2027 · Mississauga, Ontario</p>
+    <form id="lockform" autocomplete="off">
+      <label for="code">Code d'accès</label>
+      <input id="code" type="password" inputmode="text" autocomplete="current-password" placeholder="Ton code" required>
+      <button class="btn primary" type="submit">Ouvrir</button>
+      <p id="lockerr" class="err" hidden>Code incorrect, réessaie.</p>
+    </form>
+  </div>
+</div>
+
+<div id="app" class="app" hidden>
+  <nav class="tabs" id="tabs" aria-label="Onglets">
+    <div class="brand"><img src="icons/icon-192.png" alt=""><span>Stage Canada</span></div>
+    <button data-tab="accueil" class="on"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></button>
+    <button data-tab="carte"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span>Carte</span></button>
+    <button data-tab="planning"><svg viewBox="0 0 24 24"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zm-2 8h14v10H5zm2 2v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2z"/></svg><span>Planning</span></button>
+    <button data-tab="budget"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h13v3h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm2 1h11V6H5zm11 5a1.5 1.5 0 1 0 0 3h3v-3z"/></svg><span>Budget</span></button>
+    <button data-tab="guide"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg><span>Guide</span></button>
+  </nav>
+
+  <main>
+    <!-- ACCUEIL -->
+    <section id="v-accueil" class="view on">
+      <header class="hero">
+        <div class="hero-in">
+          <p class="kicker" id="h-kicker">Stage chez ASSA ABLOY · Mississauga</p>
+          <h1 id="h-title">Bientôt le Canada</h1>
+          <p class="sub" id="h-sub"></p>
+          <div class="prog"><div id="h-bar"></div></div>
+          <div class="prog-l"><span>29 déc.</span><span>4 janv. stage</span><span>26 févr.</span><span>27 févr.</span></div>
+        </div>
+        <svg class="skyline" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120V92h30V70h18v22h22V80h26v40zm96 0V60h14V40h6v20h14v60zm40 0V74h30v-8h20v54zm50 0V30h6V0h4v30h6v14h-3v76zm23 0V64h24V50h12v70zm40 0V84h34v36zm40 0V56h18v-8h16v72zm40 0V70h30v50zm36 0V44h10V30h12v14h10v76zm38 0V80h26v40zm32 0V62h22v58zm28 0V88h30v32zm36 0V72h20v48zm26 0V92h37v28z"/></svg>
+      </header>
+      <div class="wrap grid2">
+        <div class="card" id="c-next"></div>
+        <div class="card" id="c-clock"></div>
+        <div class="card" id="c-weather"><h3>Météo à Mississauga</h3><p class="muted">Chargement…</p></div>
+        <div class="card" id="c-fx"><h3>Convertisseur</h3><p class="muted">Chargement…</p></div>
+        <div class="card wide" id="c-quick"></div>
+      </div>
+    </section>
+
+    <!-- CARTE -->
+    <section id="v-carte" class="view">
+      <div id="map"></div>
+      <div class="mapui">
+        <div class="searchbar">
+          <svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>
+          <input id="q" type="search" placeholder="Adresse, lieu ou type : supermarché pas cher, street workout…" autocomplete="off" enterkeyhint="search">
+          <button id="qclear" class="ico" aria-label="Effacer" hidden>✕</button>
+        </div>
+        <div id="sugg" class="sugg" hidden></div>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="mapbtns">
+        <button class="fab" id="b-locate" title="Ma position" aria-label="Ma position"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 3h-2.1A7 7 0 0 0 13 5.1V3h-2v2.1A7 7 0 0 0 5.1 11H3v2h2.1a7 7 0 0 0 5.9 5.9V21h2v-2.1a7 7 0 0 0 5.9-5.9H21zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg></button>
+        <button class="fab" id="b-home" title="Logement et bureau" aria-label="Recentrer"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></button>
+        <button class="fab red" id="b-route" title="Itinéraire" aria-label="Itinéraire"><svg viewBox="0 0 24 24"><path d="M21.7 11.3 12.7 2.3a1 1 0 0 0-1.4 0l-9 9a1 1 0 0 0 0 1.4l9 9a1 1 0 0 0 1.4 0l9-9a1 1 0 0 0 0-1.4zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5z"/></svg></button>
+      </div>
+      <div class="sheet" id="sheet">
+        <button class="grab" id="grab" aria-label="Agrandir ou réduire"><i></i></button>
+        <div class="sheet-tabs">
+          <button data-st="lieux" class="on">Mes lieux</button>
+          <button data-st="resultats">Résultats</button>
+          <button data-st="trajet">Itinéraire</button>
+        </div>
+        <div class="sheet-body">
+          <div id="st-lieux" class="st on"></div>
+          <div id="st-resultats" class="st"></div>
+          <div id="st-trajet" class="st"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLANNING -->
+    <section id="v-planning" class="view">
+      <div class="wrap">
+        <h2 class="pt">Planning du séjour</h2>
+        <div class="timeline" id="timeline"></div>
+        <details class="card add" id="addev"><summary>Ajouter un événement</summary>
+          <form id="evform" class="row">
+            <input id="evdate" type="date" required aria-label="Date">
+            <input id="evtime" type="time" aria-label="Heure">
+            <input id="evtxt" placeholder="Quoi ?" required aria-label="Événement">
+            <button class="btn primary">Ajouter</button>
+          </form>
+        </details>
+        <h2 class="pt">Listes à cocher</h2>
+        <div class="grid2" id="lists"></div>
+      </div>
+    </section>
+
+    <!-- BUDGET -->
+    <section id="v-budget" class="view">
+      <div class="wrap">
+        <h2 class="pt">Salaire et budget</h2>
+        <div class="grid2">
+          <div class="card" id="pay"></div>
+          <div class="card" id="spend"></div>
+        </div>
+        <div class="card" id="exp"></div>
+      </div>
+    </section>
+
+    <!-- GUIDE -->
+    <section id="v-guide" class="view">
+      <div class="wrap">
+        <div class="scroll gnav" id="gnav"></div>
+        <div id="guide"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><div id="mbody"></div></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
