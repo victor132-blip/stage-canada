@@ -1,5 +1,5 @@
-const V='sc-2026-12-13b';
-const SHELL=['./','index.html','style.css','app.js','data.enc.json','pois.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png',
+const V='sc-20261213c';
+const SHELL=['./','index.html','style.css?v=20261213c','app.js?v=20261213c','data.enc.json','pois.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png',
  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=='sc-tiles').map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
